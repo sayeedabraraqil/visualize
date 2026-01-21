@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Merge Sort vs Quick Sort Visualizer</title>
+
+<style>
+:root {
+    --primary: #6366f1;
+    --compare: #ef4444;
+    --swap: #f59e0b;
+    --sorted: #22c55e;
+    --pivot: #a855f7;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #eef2ff, #f8fafc);
+    color: #111827;
+}
+
+h1 {
+    text-align: center;
+    margin-top: 20px;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    justify-content: center;
+    margin: 20px;
+}
+
+.control {
+    background: white;
+    padding: 10px 15px;
+    border-radius: 8px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    font-size: 14px;
+}
+
+button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+}
+
+button:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+}
+
+.container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 20px;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stats {
+    font-size: 13px;
+    color: #374151;
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    height: 280px;
+    margin-top: 15px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    overflow: hidden;
+}
+
+.bar {
+    flex: 1;
+    margin: 0 1px;
+    background: var(--primary);
+    transition: height 0.2s linear, background 0.2s linear;
+}
+
+.legend {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+.legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend i {
+    width: 14px;
+    height: 14px;
+    display: inline-block;
+    border-radius: 3px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Merge Sort vs Quick Sort</h1>
+
+<div class="controls">
+    <div class="control">
+        Array Size:
+        <input type="range" min="10" max="60" value="30" id="sizeSlider">
+    </div>
+
+    <div class="control">
+        Speed:
+        <input type="range" min="10" max="300" value="100" id="speedSlider">
+    </div>
+
+    <button onclick="generate()">New Array</button>
+    <button onclick="start()">Start</button>
+    <button onclick="togglePause()">Pause / Resume</button>
+</div>
+
+<div class="legend">
+    <span><i style="background:#6366f1"></i>Normal</span>
+    <span><i style="background:#ef4444"></i>Compare</span>
+    <span><i style="background:#f59e0b"></i>Swap</span>
+    <span><i style="background:#a855f7"></i>Pivot</span>
+    <span><i style="background:#22c55e"></i>Sorted</span>
+</div>
+
+<div class="container">
+    <div class="card">
+        <div class="header">
+            <h3>Merge Sort</h3>
+            <div class="stats">
+                Comparisons: <span id="mergeComp">0</span>
+            </div>
+        </div>
+        <div id="mergeBars" class="bars"></div>
+    </div>
+
+    <div class="card">
+        <div class="header">
+            <h3>Quick Sort</h3>
+            <div class="stats">
+                Comparisons: <span id="quickComp">0</span>
+                Swaps: <span id="quickSwap">0</span>
+            </div>
+        </div>
+        <div id="quickBars" class="bars"></div>
+    </div>
+</div>
+
+<script>
+let SIZE = 30;
+let SPEED = 100;
+let paused = false;
+
+let baseArray = [];
+let mergeArray = [];
+let quickArray = [];
+
+let mergeComparisons = 0;
+let quickComparisons = 0;
+let quickSwaps = 0;
+
+const mergeBars = document.getElementById("mergeBars");
+const quickBars = document.getElementById("quickBars");
+
+const sizeSlider = document.getElementById("sizeSlider");
+const speedSlider = document.getElementById("speedSlider");
+
+sizeSlider.oninput = () => {
+    SIZE = +sizeSlider.value;
+    generate();
+};
+
+speedSlider.oninput = () => {
+    SPEED = +speedSlider.value;
+};
+
+function sleep(ms) {
+    return new Promise(res => setTimeout(res, ms));
+}
+
+async function waitIfPaused() {
+    while (paused) await sleep(50);
+}
+
+function generate() {
+    mergeComparisons = quickComparisons = quickSwaps = 0;
+    updateStats();
+
+    baseArray = Array.from({length: SIZE}, () =>
+        Math.floor(Math.random() * 250) + 20
+    );
+
+    mergeArray = [...baseArray];
+    quickArray = [...baseArray];
+
+    render(mergeBars, mergeArray);
+    render(quickBars, quickArray);
+}
+
+function render(container, arr, colors = {}) {
+    container.innerHTML = "";
+    arr.forEach((v, i) => {
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        bar.style.height = v + "px";
+        bar.style.background = colors[i] || "var(--primary)";
+        container.appendChild(bar);
+    });
+}
+
+function updateStats() {
+    mergeComp.textContent = mergeComparisons;
+    quickComp.textContent = quickComparisons;
+    quickSwap.textContent = quickSwaps;
+}
+
+/* MERGE SORT */
+async function mergeSort(arr, l, r) {
+    if (l >= r) return;
+    const m = Math.floor((l + r) / 2);
+    await mergeSort(arr, l, m);
+    await mergeSort(arr, m + 1, r);
+    await merge(arr, l, m, r);
+}
+
+async function merge(arr, l, m, r) {
+    const left = arr.slice(l, m + 1);
+    const right = arr.slice(m + 1, r + 1);
+
+    let i = 0, j = 0, k = l;
+
+    while (i < left.length && j < right.length) {
+        await waitIfPaused();
+        mergeComparisons++;
+        arr[k] = left[i] <= right[j] ? left[i++] : right[j++];
+        render(mergeBars, arr, { [k]: "var(--compare)" });
+        updateStats();
+        await sleep(SPEED);
+        k++;
+    }
+
+    while (i < left.length) arr[k++] = left[i++];
+    while (j < right.length) arr[k++] = right[j++];
+
+    render(mergeBars, arr);
+}
+
+/* QUICK SORT */
+async function quickSort(arr, low, high) {
+    if (low < high) {
+        const pi = await partition(arr, low, high);
+        await quickSort(arr, low, pi - 1);
+        await quickSort(arr, pi + 1, high);
+    }
+}
+
+async function partition(arr, low, high) {
+    const pivot = arr[high];
+    let i = low - 1;
+
+    for (let j = low; j < high; j++) {
+        await waitIfPaused();
+        quickComparisons++;
+        if (arr[j] < pivot) {
+            i++;
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            quickSwaps++;
+            render(quickBars, arr, {
+                [i]: "var(--swap)",
+                [j]: "var(--swap)",
+                [high]: "var(--pivot)"
+            });
+            updateStats();
+            await sleep(SPEED);
+        }
+    }
+
+    [arr[i + 1], arr[high]] = [arr[high], arr[i + 1]];
+    quickSwaps++;
+    return i + 1;
+}
+
+async function start() {
+    paused = false;
+    await Promise.all([
+        mergeSort(mergeArray, 0, mergeArray.length - 1),
+        quickSort(quickArray, 0, quickArray.length - 1)
+    ]);
+}
+
+function togglePause() {
+    paused = !paused;
+}
+
+generate();
+</script>
+
+</body>
+</html>
